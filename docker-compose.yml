@@ -1,0 +1,42 @@
+services:
+  bdd-originacion:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: dbOriginacionCartera
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-123}
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./bdd/01_originacion.sql:/docker-entrypoint-initdb.d/01_originacion.sql:ro
+      - datos-originacion:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d dbOriginacionCartera"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  originacion:
+    build: ./backend
+    depends_on:
+      bdd-originacion:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${PERFIL:-simulado}
+      DB_URL: jdbc:postgresql://bdd-originacion:5432/dbOriginacionCartera
+      DB_USER: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-123}
+      PARAMETRIZACION_GRPC: ${PARAMETRIZACION_GRPC:-host.docker.internal:9108}
+      IDENTIDAD_GRPC: ${IDENTIDAD_GRPC:-host.docker.internal:9109}
+      RIESGO_GRPC: ${RIESGO_GRPC:-host.docker.internal:9102}
+      CARTERA_GRPC: ${CARTERA_GRPC:-host.docker.internal:9103}
+      CONTABILIDAD_GRPC: ${CONTABILIDAD_GRPC:-host.docker.internal:9105}
+      PASIVOS_URL: ${PASIVOS_URL:-http://host.docker.internal:8081}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8101:8101"
+      - "9101:9101"
+
+volumes:
+  datos-originacion:

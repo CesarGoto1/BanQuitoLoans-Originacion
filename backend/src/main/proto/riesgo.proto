@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package banquito.riesgo;
+
+option java_multiple_files = true;
+option java_package = "com.grupob.banquito.riesgo.grpc";
+
+service RiesgoGrpc {
+  rpc EvaluarSolicitud (PeticionEvaluarSolicitud) returns (RespuestaEvaluarSolicitud);
+}
+
+message PeticionEvaluarSolicitud {
+  int32 id_solicitud = 1;
+  string cedula_cliente = 2;
+  string monto = 3;
+  int32 plazo_meses = 4;
+  string cuota_proyectada = 5;
+  string tea_aplicada = 6;
+  string ingresos_mensuales = 7;
+  string gastos_mensuales = 8;
+}
+
+message RespuestaEvaluarSolicitud {
+  string uuid_dictamen_riesgo = 1;
+  string dictamen = 2;
+  string motivo = 3;
+}
