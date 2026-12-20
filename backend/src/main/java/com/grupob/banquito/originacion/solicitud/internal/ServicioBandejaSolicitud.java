@@ -100,6 +100,7 @@ class ServicioBandejaSolicitud {
                 cuotaMaxima, valida, mensaje(dictamen, porcentaje),
                 dictamen.map(RegistroEventos.DictamenRegistrado::dictamen).orElse(null),
                 dictamen.map(RegistroEventos.DictamenRegistrado::motivo).orElse(null),
+                dictamen.map(RegistroEventos.DictamenRegistrado::scoreBuro).orElse(null),
                 solicitud.getUuidDictamenRiesgo(), solicitud.getTeaAsignada(),
                 solicitud.getCuotaEvaluacionDefinitiva(), solicitud.getFechaResolucion(), solicitud.getMotivoRechazo());
     }

@@ -18,7 +18,7 @@ class RegistroEventos {
     static final String SOLICITUD_APROBADA = "SOLICITUD_APROBADA";
     static final String SOLICITUD_RECHAZADA = "SOLICITUD_RECHAZADA";
 
-    record DictamenRegistrado(String dictamen, String motivo, String uuidDictamenRiesgo) {
+    record DictamenRegistrado(String dictamen, String motivo, String uuidDictamenRiesgo, Integer scoreBuro) {
     }
 
     private final EventoSolicitudRepository eventos;
@@ -45,6 +45,7 @@ class RegistroEventos {
         datos.put("uuidDictamenRiesgo", dictamen.uuidDictamenRiesgo().toString());
         datos.put("dictamen", dictamen.dictamen());
         datos.put("motivo", dictamen.motivo());
+        datos.put("scoreBuro", dictamen.scoreBuro());
         registrar(idSolicitud, DICTAMEN_RIESGO, datos, usuario);
     }
 
@@ -54,8 +55,12 @@ class RegistroEventos {
                     Map<String, Object> datos = mapper.readValue(evento.getDatos(), new TypeReference<>() {
                     });
                     return new DictamenRegistrado(texto(datos.get("dictamen")), texto(datos.get("motivo")),
-                            texto(datos.get("uuidDictamenRiesgo")));
+                            texto(datos.get("uuidDictamenRiesgo")), entero(datos.get("scoreBuro")));
                 });
+    }
+
+    private Integer entero(Object valor) {
+        return valor instanceof Number numero ? numero.intValue() : null;
     }
 
     private String texto(Object valor) {

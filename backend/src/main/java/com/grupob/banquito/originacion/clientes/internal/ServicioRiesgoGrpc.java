@@ -50,7 +50,8 @@ class ServicioRiesgoGrpc implements ServicioRiesgo {
                     .setGastosMensuales(decimal(solicitud.gastosMensuales()))
                     .setFechaCorte(solicitud.fechaCorte().toString())
                     .build());
-            return new DictamenRiesgo(UUID.fromString(respuesta.getUuidDictamen()), respuesta.getDictamen(), respuesta.getMotivo());
+            return new DictamenRiesgo(UUID.fromString(respuesta.getUuidDictamen()), respuesta.getDictamen(), respuesta.getMotivo(),
+                    respuesta.hasScoreBuro() ? respuesta.getScoreBuro() : null);
         } catch (StatusRuntimeException excepcion) {
             throw new ServicioNoDisponibleException("Evaluación de Riesgo", excepcion);
         }

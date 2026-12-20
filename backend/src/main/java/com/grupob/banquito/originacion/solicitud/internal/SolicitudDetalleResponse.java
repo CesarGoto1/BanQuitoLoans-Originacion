@@ -28,6 +28,7 @@ record SolicitudDetalleResponse(
         String mensajeCapacidadPago,
         String dictamenRiesgo,
         String motivoDictamenRiesgo,
+        Integer scoreBuro,
         UUID uuidDictamenRiesgo,
         BigDecimal teaAsignada,
         BigDecimal cuotaEvaluacionDefinitiva,
