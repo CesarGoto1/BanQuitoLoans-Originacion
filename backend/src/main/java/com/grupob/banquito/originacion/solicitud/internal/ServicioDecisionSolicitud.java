@@ -58,9 +58,9 @@ class ServicioDecisionSolicitud {
         validarTea(tea, fecha);
         BigDecimal cuotaDefinitiva = simulacion.simularConTea(previa.getMontoSolicitado(), previa.getPlazoMeses(),
                 previa.getSistemaAmortizacion(), tea).cuotaMasAlta().setScale(2, RoundingMode.HALF_UP);
-        DictamenRiesgo dictamen = riesgo.evaluar(new SolicitudEvaluacion(idSolicitud, previa.getCedulaCliente(),
+        DictamenRiesgo dictamen = riesgo.evaluar(new SolicitudEvaluacion(idSolicitud, previa.getIdCliente(), previa.getCedulaCliente(),
                 previa.getMontoSolicitado(), previa.getPlazoMeses(), cuotaDefinitiva, tea,
-                previa.getIngresosMensuales(), previa.getGastosMensuales()));
+                previa.getIngresosMensuales(), previa.getGastosMensuales(), fecha));
         if (!dictamen.esApto()) {
             throw new ReglaDecisionException("El dictamen de riesgo no permite aprobar la solicitud: "
                     + dictamen.motivo());
@@ -97,9 +97,9 @@ class ServicioDecisionSolicitud {
         LocalDate fecha = fechaNegocio.actual();
         UUID uuidDictamen = previa.getUuidDictamenRiesgo() != null
                 ? previa.getUuidDictamenRiesgo()
-                : riesgo.evaluar(new SolicitudEvaluacion(idSolicitud, previa.getCedulaCliente(),
+                : riesgo.evaluar(new SolicitudEvaluacion(idSolicitud, previa.getIdCliente(), previa.getCedulaCliente(),
                         previa.getMontoSolicitado(), previa.getPlazoMeses(), previa.getCuotaEvaluacionReferencial(),
-                        previa.getTeaReferencial(), previa.getIngresosMensuales(), previa.getGastosMensuales()))
+                        previa.getTeaReferencial(), previa.getIngresosMensuales(), previa.getGastosMensuales(), fecha))
                 .uuidDictamenRiesgo();
         String motivoLimpio = motivo.strip();
         return transaccion.execute(estado -> {

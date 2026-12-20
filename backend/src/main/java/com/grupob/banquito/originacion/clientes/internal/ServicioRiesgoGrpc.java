@@ -1,12 +1,16 @@
 package com.grupob.banquito.originacion.clientes.internal;
 
+import com.grupob.banquito.evaluacionriesgo.grpc.EvaluacionRiesgoGrpc;
+import com.grupob.banquito.evaluacionriesgo.grpc.PeticionEvaluacion;
 import com.grupob.banquito.originacion.clientes.DictamenRiesgo;
 import com.grupob.banquito.originacion.clientes.ServicioNoDisponibleException;
 import com.grupob.banquito.originacion.clientes.ServicioRiesgo;
 import com.grupob.banquito.originacion.clientes.SolicitudEvaluacion;
-import com.grupob.banquito.riesgo.grpc.PeticionEvaluarSolicitud;
-import com.grupob.banquito.riesgo.grpc.RiesgoGrpcGrpc;
+import io.grpc.Metadata;
 import io.grpc.StatusRuntimeException;
+import io.grpc.stub.MetadataUtils;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.grpc.client.GrpcChannelFactory;
@@ -16,31 +20,44 @@ import org.springframework.stereotype.Service;
 @Profile("!simulado")
 class ServicioRiesgoGrpc implements ServicioRiesgo {
 
-    private final RiesgoGrpcGrpc.RiesgoGrpcBlockingStub stub;
+    private static final Metadata.Key<String> CABECERA_IDENTIFICACION = Metadata.Key.of("x-identificacion", Metadata.ASCII_STRING_MARSHALLER);
+    private static final Metadata.Key<String> CABECERA_ROL = Metadata.Key.of("x-rol", Metadata.ASCII_STRING_MARSHALLER);
+
+    private final EvaluacionRiesgoGrpc.EvaluacionRiesgoBlockingStub stub;
     private final PlazoGrpc plazo;
 
     ServicioRiesgoGrpc(GrpcChannelFactory canales, PlazoGrpc plazo) {
-        this.stub = RiesgoGrpcGrpc.newBlockingStub(canales.createChannel("riesgo"));
+        Metadata cabeceras = new Metadata();
+        cabeceras.put(CABECERA_IDENTIFICACION, "originacion");
+        cabeceras.put(CABECERA_ROL, "ANALISTA");
+        this.stub = EvaluacionRiesgoGrpc.newBlockingStub(canales.createChannel("riesgo"))
+                .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(cabeceras));
         this.plazo = plazo;
     }
 
     @Override
     public DictamenRiesgo evaluar(SolicitudEvaluacion solicitud) {
         try {
-            var respuesta = plazo.aplicar(stub).evaluarSolicitud(PeticionEvaluarSolicitud.newBuilder()
+            var respuesta = plazo.aplicar(stub).evaluar(PeticionEvaluacion.newBuilder()
                     .setIdSolicitud(solicitud.idSolicitud())
+                    .setIdCliente(solicitud.idCliente())
                     .setCedulaCliente(solicitud.cedulaCliente())
-                    .setMonto(solicitud.monto().toPlainString())
+                    .setMonto(decimal(solicitud.monto()))
                     .setPlazoMeses(solicitud.plazoMeses())
-                    .setCuotaProyectada(solicitud.cuotaProyectada().toPlainString())
-                    .setTeaAplicada(solicitud.teaAplicada().toPlainString())
-                    .setIngresosMensuales(solicitud.ingresosMensuales().toPlainString())
-                    .setGastosMensuales(solicitud.gastosMensuales().toPlainString())
+                    .setCuotaProyectada(decimal(solicitud.cuotaProyectada()))
+                    .setTeaAplicada(decimal(solicitud.teaAplicada()))
+                    .setIngresosMensuales(decimal(solicitud.ingresosMensuales()))
+                    .setGastosMensuales(decimal(solicitud.gastosMensuales()))
+                    .setFechaCorte(solicitud.fechaCorte().toString())
                     .build());
-            return new DictamenRiesgo(UUID.fromString(respuesta.getUuidDictamenRiesgo()), respuesta.getDictamen(),
-                    respuesta.getMotivo());
+            return new DictamenRiesgo(UUID.fromString(respuesta.getUuidDictamen()), respuesta.getDictamen(), respuesta.getMotivo());
         } catch (StatusRuntimeException excepcion) {
             throw new ServicioNoDisponibleException("Evaluación de Riesgo", excepcion);
         }
+    }
+
+    private String decimal(BigDecimal valor) {
+        BigDecimal ajustado = valor.scale() > 4 ? valor.setScale(4, RoundingMode.HALF_UP) : valor;
+        return ajustado.stripTrailingZeros().toPlainString();
     }
 }

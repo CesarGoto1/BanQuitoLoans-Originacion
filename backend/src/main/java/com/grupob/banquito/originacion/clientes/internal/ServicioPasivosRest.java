@@ -22,17 +22,20 @@ class ServicioPasivosRest implements ServicioPasivos {
         SimpleClientHttpRequestFactory fabrica = new SimpleClientHttpRequestFactory();
         fabrica.setConnectTimeout(Duration.ofSeconds(3));
         fabrica.setReadTimeout(Duration.ofSeconds(10));
-        this.cliente = RestClient.builder().baseUrl(url).requestFactory(fabrica).build();
+        this.cliente = RestClient.builder().baseUrl(url).requestFactory(fabrica)
+                .defaultHeader("X-Identificacion", "originacion")
+                .defaultHeader("X-Rol", "ANALISTA")
+                .build();
     }
 
     @Override
     public Optional<ClientePasivos> buscarPorCedula(String cedula) {
-        return consultar("/api/clientes/{cedula}", cedula);
+        return consultar("/api/v1/pasivos/clientes/{cedula}", cedula);
     }
 
     @Override
     public Optional<ClientePasivos> buscarPorId(Integer idCliente) {
-        return consultar("/api/clientes?idCliente={idCliente}", idCliente);
+        return consultar("/api/v1/pasivos/clientes?idCliente={idCliente}", idCliente);
     }
 
     private Optional<ClientePasivos> consultar(String ruta, Object variable) {

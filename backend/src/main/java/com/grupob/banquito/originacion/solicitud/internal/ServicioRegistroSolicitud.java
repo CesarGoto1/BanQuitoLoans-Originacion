@@ -69,10 +69,10 @@ class ServicioRegistroSolicitud {
         Solicitud registrada = transaccion.execute(estado -> persistir(cliente, peticion, simulada, fecha));
         DictamenRiesgo dictamen;
         try {
-            dictamen = riesgo.evaluar(new SolicitudEvaluacion(registrada.getIdSolicitud(), cedula,
+            dictamen = riesgo.evaluar(new SolicitudEvaluacion(registrada.getIdSolicitud(), cliente.idCliente(), cedula,
                     registrada.getMontoSolicitado(), registrada.getPlazoMeses(),
                     registrada.getCuotaEvaluacionReferencial(), registrada.getTeaReferencial(),
-                    registrada.getIngresosMensuales(), registrada.getGastosMensuales()));
+                    registrada.getIngresosMensuales(), registrada.getGastosMensuales(), fecha));
         } catch (ServicioNoDisponibleException excepcion) {
             transaccion.executeWithoutResult(estado -> eventos.registrar(registrada.getIdSolicitud(),
                     RegistroEventos.RIESGO_NO_DISPONIBLE, Map.of("detalle", "Evaluación de Riesgo no respondió."),
