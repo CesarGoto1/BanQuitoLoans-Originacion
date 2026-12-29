@@ -61,25 +61,45 @@ class ServicioRegistroSolicitud {
             throw new SolicitudException(HttpStatus.UNPROCESSABLE_CONTENT, "No se pudo procesar",
                     "Tienes una operación con días de mora, por eso no puedes registrar una nueva solicitud.");
         }
-        if (solicitudes.existsByIdClienteAndEstadoSolicitud(cliente.idCliente(), EstadoSolicitud.REGISTRADA)) {
+        if (solicitudes.existsByIdClienteAndEstadoSolicitud(cliente.idCliente(), EstadoSolicitud.REGISTRADA)
+                || solicitudes.existsByIdClienteAndEstadoSolicitud(cliente.idCliente(), EstadoSolicitud.PENDIENTE)) {
             throw new SolicitudException(HttpStatus.UNPROCESSABLE_CONTENT, "No se pudo procesar",
                     "Ya tienes una solicitud pendiente de revisión.");
         }
         LocalDate fecha = fechaNegocio.actual();
         Solicitud registrada = transaccion.execute(estado -> persistir(cliente, peticion, simulada, fecha));
+        return evaluarYAplicar(registrada, fecha, cedula);
+    }
+
+    Solicitud reevaluar(Integer idSolicitud, String usuario) {
+        Solicitud previa = solicitudes.findById(idSolicitud).orElseThrow(() -> new SolicitudNoEncontradaException(idSolicitud));
+        if (previa.getEstadoSolicitud() != EstadoSolicitud.PENDIENTE) {
+            throw new ReglaDecisionException("Solo se puede volver a consultar el Buró en una solicitud PENDIENTE.");
+        }
+        return evaluarYAplicar(previa, fechaNegocio.actual(), usuario);
+    }
+
+    private Solicitud evaluarYAplicar(Solicitud solicitud, LocalDate fecha, String usuario) {
+        Integer idSolicitud = solicitud.getIdSolicitud();
         DictamenRiesgo dictamen;
         try {
-            dictamen = riesgo.evaluar(new SolicitudEvaluacion(registrada.getIdSolicitud(), cliente.idCliente(), cedula,
-                    registrada.getMontoSolicitado(), registrada.getPlazoMeses(),
-                    registrada.getCuotaEvaluacionReferencial(), registrada.getTeaReferencial(),
-                    registrada.getIngresosMensuales(), registrada.getGastosMensuales(), fecha));
+            dictamen = riesgo.evaluar(new SolicitudEvaluacion(idSolicitud, solicitud.getIdCliente(),
+                    solicitud.getCedulaCliente(), solicitud.getMontoSolicitado(), solicitud.getPlazoMeses(),
+                    solicitud.getCuotaEvaluacionReferencial(), solicitud.getTeaReferencial(),
+                    solicitud.getIngresosMensuales(), solicitud.getGastosMensuales(), fecha));
         } catch (ServicioNoDisponibleException excepcion) {
-            transaccion.executeWithoutResult(estado -> eventos.registrar(registrada.getIdSolicitud(),
-                    RegistroEventos.RIESGO_NO_DISPONIBLE, Map.of("detalle", "Evaluación de Riesgo no respondió."),
-                    cedula));
-            return registrada;
+            return transaccion.execute(estado -> marcarPendiente(idSolicitud, usuario));
         }
-        return transaccion.execute(estado -> aplicarDictamen(registrada.getIdSolicitud(), dictamen, fecha, cedula));
+        return transaccion.execute(estado -> aplicarDictamen(idSolicitud, dictamen, fecha, usuario));
+    }
+
+    private Solicitud marcarPendiente(Integer idSolicitud, String usuario) {
+        Solicitud solicitud = solicitudes.findById(idSolicitud).orElseThrow(() -> new SolicitudNoEncontradaException(idSolicitud));
+        eventos.registrar(idSolicitud, RegistroEventos.RIESGO_NO_DISPONIBLE,
+                Map.of("detalle", "Evaluación de Riesgo no respondió."), usuario);
+        solicitud.setEstadoSolicitud(EstadoSolicitud.PENDIENTE);
+        solicitud.registrarModificacion(EVALUACION_AUTOMATICA);
+        return solicitudes.save(solicitud);
     }
 
     Page<Solicitud> listar(String cedula, EstadoSolicitud estado, Pageable paginacion) {
@@ -145,6 +165,12 @@ class ServicioRegistroSolicitud {
             decisiones.save(decision);
             eventos.registrar(idSolicitud, RegistroEventos.SOLICITUD_RECHAZADA,
                     Map.of("origen", EVALUACION_AUTOMATICA, "motivo", motivo), EVALUACION_AUTOMATICA);
+        } else if (dictamen.esIndeterminado()) {
+            solicitud.setEstadoSolicitud(EstadoSolicitud.PENDIENTE);
+            eventos.registrar(idSolicitud, RegistroEventos.SOLICITUD_PENDIENTE,
+                    Map.of("motivo", recortar(dictamen.motivo(), 200)), EVALUACION_AUTOMATICA);
+        } else {
+            solicitud.setEstadoSolicitud(EstadoSolicitud.REGISTRADA);
         }
         solicitud.registrarModificacion(EVALUACION_AUTOMATICA);
         return solicitudes.save(solicitud);

@@ -15,8 +15,10 @@ class RegistroEventos {
     static final String SOLICITUD_REGISTRADA = "SOLICITUD_REGISTRADA";
     static final String DICTAMEN_RIESGO = "DICTAMEN_RIESGO";
     static final String RIESGO_NO_DISPONIBLE = "RIESGO_NO_DISPONIBLE";
+    static final String SOLICITUD_PENDIENTE = "SOLICITUD_PENDIENTE";
     static final String SOLICITUD_APROBADA = "SOLICITUD_APROBADA";
     static final String SOLICITUD_RECHAZADA = "SOLICITUD_RECHAZADA";
+    static final String SOLICITUD_DESEMBOLSADA = "SOLICITUD_DESEMBOLSADA";
 
     record DictamenRegistrado(String dictamen, String motivo, String uuidDictamenRiesgo, Integer scoreBuro) {
     }

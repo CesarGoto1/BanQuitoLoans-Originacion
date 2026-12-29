@@ -33,12 +33,14 @@ class ServicioDecisionSolicitud {
     private final ServicioRiesgo riesgo;
     private final ServicioSimulacion simulacion;
     private final ServicioFechaNegocio fechaNegocio;
+    private final ServicioRegistroSolicitud registro;
     private final TransactionTemplate transaccion;
 
     ServicioDecisionSolicitud(SolicitudRepository solicitudes, DecisionSolicitudRepository decisiones,
                               RegistroEventos eventos, ServicioIdentidad identidad, ServicioParametros parametros,
                               ServicioRiesgo riesgo, ServicioSimulacion simulacion, ServicioFechaNegocio fechaNegocio,
-                              PlatformTransactionManager transacciones) {
+                              ServicioRegistroSolicitud registro, PlatformTransactionManager transacciones) {
+        this.registro = registro;
         this.solicitudes = solicitudes;
         this.decisiones = decisiones;
         this.eventos = eventos;
@@ -61,7 +63,7 @@ class ServicioDecisionSolicitud {
         DictamenRiesgo dictamen = riesgo.evaluar(new SolicitudEvaluacion(idSolicitud, previa.getIdCliente(), previa.getCedulaCliente(),
                 previa.getMontoSolicitado(), previa.getPlazoMeses(), cuotaDefinitiva, tea,
                 previa.getIngresosMensuales(), previa.getGastosMensuales(), fecha));
-        if (!dictamen.esApto()) {
+        if (!dictamen.permiteAprobar()) {
             throw new ReglaDecisionException("El dictamen de riesgo no permite aprobar la solicitud: "
                     + dictamen.motivo());
         }
@@ -138,7 +140,17 @@ class ServicioDecisionSolicitud {
         return solicitudes.findById(idSolicitud).orElseThrow(() -> new SolicitudNoEncontradaException(idSolicitud));
     }
 
+    Solicitud reevaluar(Integer idSolicitud, String cedulaAnalista) {
+        validarAnalista(cedulaAnalista);
+        buscar(idSolicitud);
+        return registro.reevaluar(idSolicitud, cedulaAnalista);
+    }
+
     private void exigirRegistrada(Solicitud solicitud) {
+        if (solicitud.getEstadoSolicitud() == EstadoSolicitud.PENDIENTE) {
+            throw new ReglaDecisionException("La solicitud está PENDIENTE de la consulta al Buró: "
+                    + "vuelva a consultarlo antes de aprobarla o rechazarla.");
+        }
         if (solicitud.getEstadoSolicitud() != EstadoSolicitud.REGISTRADA) {
             throw new ReglaDecisionException("La solicitud ya fue aprobada o rechazada.");
         }
