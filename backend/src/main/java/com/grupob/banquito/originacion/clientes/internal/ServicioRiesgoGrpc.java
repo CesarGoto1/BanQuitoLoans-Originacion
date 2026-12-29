@@ -12,6 +12,8 @@ import io.grpc.stub.MetadataUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.grpc.client.GrpcChannelFactory;
 import org.springframework.stereotype.Service;
@@ -24,21 +26,22 @@ class ServicioRiesgoGrpc implements ServicioRiesgo {
     private static final Metadata.Key<String> CABECERA_ROL = Metadata.Key.of("x-rol", Metadata.ASCII_STRING_MARSHALLER);
 
     private final EvaluacionRiesgoGrpc.EvaluacionRiesgoBlockingStub stub;
-    private final PlazoGrpc plazo;
+    private final long plazoSegundos;
 
-    ServicioRiesgoGrpc(GrpcChannelFactory canales, PlazoGrpc plazo) {
+    ServicioRiesgoGrpc(GrpcChannelFactory canales,
+                       @Value("${originacion.grpc.plazo-riesgo-segundos}") long plazoSegundos) {
         Metadata cabeceras = new Metadata();
         cabeceras.put(CABECERA_IDENTIFICACION, "originacion");
         cabeceras.put(CABECERA_ROL, "ANALISTA");
         this.stub = EvaluacionRiesgoGrpc.newBlockingStub(canales.createChannel("riesgo"))
                 .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(cabeceras));
-        this.plazo = plazo;
+        this.plazoSegundos = plazoSegundos;
     }
 
     @Override
     public DictamenRiesgo evaluar(SolicitudEvaluacion solicitud) {
         try {
-            var respuesta = plazo.aplicar(stub).evaluar(PeticionEvaluacion.newBuilder()
+            var respuesta = stub.withDeadlineAfter(plazoSegundos, TimeUnit.SECONDS).evaluar(PeticionEvaluacion.newBuilder()
                     .setIdSolicitud(solicitud.idSolicitud())
                     .setIdCliente(solicitud.idCliente())
                     .setCedulaCliente(solicitud.cedulaCliente())
