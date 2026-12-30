@@ -2,11 +2,15 @@ package com.grupob.banquito.originacion.publicacion.internal;
 
 import com.grupob.banquito.originacion.solicitud.ConsultaSolicitudes;
 import com.grupob.banquito.originacion.solicitud.DatosSolicitudAprobada;
+import com.grupob.banquito.originacion.solicitud.DesembolsoSolicitudes;
+import com.grupob.banquito.originacion.solicitud.ResultadoDesembolsoSolicitud;
 import com.grupob.banquito.originacion.grpc.OriginacionGrpcGrpc;
 import com.grupob.banquito.originacion.grpc.PeticionListarSolicitudesAprobadas;
 import com.grupob.banquito.originacion.grpc.PeticionObtenerSolicitudAprobada;
+import com.grupob.banquito.originacion.grpc.PeticionRegistrarDesembolso;
 import com.grupob.banquito.originacion.grpc.RespuestaListarSolicitudesAprobadas;
 import com.grupob.banquito.originacion.grpc.RespuestaObtenerSolicitudAprobada;
+import com.grupob.banquito.originacion.grpc.RespuestaRegistrarDesembolso;
 import com.grupob.banquito.originacion.grpc.SolicitudAprobada;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
@@ -20,10 +24,35 @@ public class OriginacionGrpcController extends OriginacionGrpcGrpc.OriginacionGr
 
     private static final int TAMANO_MAXIMO = 50;
 
-    private final ConsultaSolicitudes consultaSolicitudes;
+    private static final String ESTADO_DESEMBOLSADA = "DESEMBOLSADA";
 
-    public OriginacionGrpcController(ConsultaSolicitudes consultaSolicitudes) {
+    private final ConsultaSolicitudes consultaSolicitudes;
+    private final DesembolsoSolicitudes desembolsoSolicitudes;
+
+    public OriginacionGrpcController(ConsultaSolicitudes consultaSolicitudes, DesembolsoSolicitudes desembolsoSolicitudes) {
         this.consultaSolicitudes = consultaSolicitudes;
+        this.desembolsoSolicitudes = desembolsoSolicitudes;
+    }
+
+    @Override
+    public void registrarDesembolso(PeticionRegistrarDesembolso peticion,
+                                    StreamObserver<RespuestaRegistrarDesembolso> observador) {
+        ResultadoDesembolsoSolicitud resultado = desembolsoSolicitudes.registrarDesembolso(peticion.getIdSolicitud(),
+                peticion.getNumeroOperacion(), peticion.getUsuario());
+        switch (resultado) {
+            case NO_EXISTE -> observador.onError(Status.NOT_FOUND
+                    .withDescription("No existe la solicitud " + peticion.getIdSolicitud() + ".").asRuntimeException());
+            case NO_APROBADA -> observador.onError(Status.FAILED_PRECONDITION
+                    .withDescription("La solicitud " + peticion.getIdSolicitud() + " no está aprobada.").asRuntimeException());
+            default -> {
+                observador.onNext(RespuestaRegistrarDesembolso.newBuilder()
+                        .setIdSolicitud(peticion.getIdSolicitud())
+                        .setEstadoSolicitud(ESTADO_DESEMBOLSADA)
+                        .setRepetido(resultado == ResultadoDesembolsoSolicitud.REPETIDO)
+                        .build());
+                observador.onCompleted();
+            }
+        }
     }
 
     @Override

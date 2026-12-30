@@ -91,13 +91,15 @@ class ServicioBandejaSolicitud {
             cuotaMaxima = remanente.multiply(factor).setScale(2, RoundingMode.DOWN);
         }
         Optional<RegistroEventos.DictamenRegistrado> dictamen = eventos.ultimoDictamen(solicitud.getIdSolicitud());
-        boolean valida = dictamen.map(registro -> "APTO".equals(registro.dictamen())).orElse(false);
+        boolean valida = solicitud.getEstadoSolicitud() != EstadoSolicitud.PENDIENTE
+                && dictamen.map(registro -> "APTO".equals(registro.dictamen())
+                        || "REVISION_MANUAL".equals(registro.dictamen())).orElse(false);
         return new SolicitudDetalleResponse(solicitud.getIdSolicitud(), solicitud.getIdCliente(),
                 solicitud.getCedulaCliente(), cliente.map(ClientePasivos::nombreCompleto).orElse(null),
                 solicitud.getEstadoSolicitud().name(), solicitud.getFechaSolicitud(), solicitud.getFechaHoraRegistro(),
                 solicitud.getMontoSolicitado(), solicitud.getPlazoMeses(), solicitud.getSistemaAmortizacion().name(),
                 solicitud.getDestinoCredito().name(), cuota, ingresos, gastos, remanente, porcentaje, limite,
-                cuotaMaxima, valida, mensaje(dictamen, porcentaje),
+                cuotaMaxima, valida, mensaje(solicitud, dictamen, porcentaje),
                 dictamen.map(RegistroEventos.DictamenRegistrado::dictamen).orElse(null),
                 dictamen.map(RegistroEventos.DictamenRegistrado::motivo).orElse(null),
                 dictamen.map(RegistroEventos.DictamenRegistrado::scoreBuro).orElse(null),
@@ -105,11 +107,18 @@ class ServicioBandejaSolicitud {
                 solicitud.getCuotaEvaluacionDefinitiva(), solicitud.getFechaResolucion(), solicitud.getMotivoRechazo());
     }
 
-    private String mensaje(Optional<RegistroEventos.DictamenRegistrado> dictamen, BigDecimal porcentaje) {
+    private String mensaje(Solicitud solicitud, Optional<RegistroEventos.DictamenRegistrado> dictamen,
+                           BigDecimal porcentaje) {
+        if (solicitud.getEstadoSolicitud() == EstadoSolicitud.PENDIENTE) {
+            return "Pendiente: el Buró o Evaluación de Riesgo no respondió. Vuelva a consultar el Buró.";
+        }
         if (dictamen.isEmpty()) {
             return "Pendiente de evaluación de riesgo.";
         }
         RegistroEventos.DictamenRegistrado registro = dictamen.get();
+        if ("REVISION_MANUAL".equals(registro.dictamen())) {
+            return "Revisión manual: el cliente no tiene historial en el Buró. La decisión es del analista.";
+        }
         if ("APTO".equals(registro.dictamen())) {
             return "Riesgo evaluó la solicitud como apta. La cuota referencial representa el "
                     + porcentaje.toPlainString().replace('.', ',') + " % del remanente mensual.";

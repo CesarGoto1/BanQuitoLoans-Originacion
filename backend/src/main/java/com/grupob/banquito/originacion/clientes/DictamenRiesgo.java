@@ -11,4 +11,16 @@ public record DictamenRiesgo(UUID uuidDictamenRiesgo, String dictamen, String mo
     public boolean esNoApto() {
         return "NO_APTO".equals(dictamen);
     }
+
+    public boolean esRevisionManual() {
+        return "REVISION_MANUAL".equals(dictamen);
+    }
+
+    public boolean esIndeterminado() {
+        return "INDETERMINADO".equals(dictamen);
+    }
+
+    public boolean permiteAprobar() {
+        return esApto() || esRevisionManual();
+    }
 }

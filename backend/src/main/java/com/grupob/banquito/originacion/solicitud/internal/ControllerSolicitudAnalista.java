@@ -54,6 +54,14 @@ class ControllerSolicitudAnalista {
                 .body(servicioDecision.aprobar(idSolicitud, cedulaAnalista.trim(), peticion.teaAsignada()));
     }
 
+    @Operation(summary = "Vuelve a consultar el Buró de una solicitud PENDIENTE")
+    @PostMapping("/{idSolicitud}/reevaluacion")
+    ResponseEntity<RespuestaSolicitud> reevaluar(@PathVariable Integer idSolicitud,
+                                                 @RequestHeader("X-Identificacion") String cedulaAnalista) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(RespuestaSolicitud.desde(servicioDecision.reevaluar(idSolicitud, cedulaAnalista.trim())));
+    }
+
     @Operation(summary = "Rechaza la solicitud con un motivo")
     @PostMapping("/{idSolicitud}/rechazo")
     ResponseEntity<ResultadoDecision> rechazar(@PathVariable Integer idSolicitud,
